@@ -1,7 +1,7 @@
 import { Download, Upload } from "lucide-react";
 import { useRef } from "react";
-import type { FileExtension } from "../constants";
-import type { StatEntry } from "../types";
+import type { FileExtension } from "../../app/constants";
+import type { StatEntry } from "../../app/types";
 
 type ImportExportProps = {
 	importFunc: (file: ArrayBuffer | string) => Promise<Omit<StatEntry, "id">[]>;

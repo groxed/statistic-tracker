@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
 async function hasValidSession(request: NextRequest) {
-	const token = request.cookies.get("app_session")?.value;
 	const secret = process.env.APP_SECRET;
+	if (!secret) return false;
 
-	if (!token || !secret) return false;
+	const token = request.cookies.get("app_session")?.value;
+	if (!token) return false;
 
 	const [expires, signature, ...rest] = token.split(".");
 	if (!expires || !signature || rest.length > 0) return false;
@@ -38,7 +39,6 @@ async function hasValidSession(request: NextRequest) {
 export async function proxy(request: NextRequest) {
 	const { pathname } = request.nextUrl;
 
-	// Public login page and login endpoint.
 	if (pathname === "/login" || pathname === "/api/login") {
 		return NextResponse.next();
 	}
@@ -47,12 +47,10 @@ export async function proxy(request: NextRequest) {
 		return NextResponse.next();
 	}
 
-	// API requests should receive JSON, not a page redirect.
 	if (pathname.startsWith("/api/")) {
 		return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	}
 
-	// Redirect browser navigation to the login page.
 	const loginUrl = new URL("/login", request.url);
 	loginUrl.searchParams.set("from", pathname);
 

@@ -5,7 +5,7 @@ import type { StatEntry } from "../types";
 import { exportToCSV, parseCSV } from "../utils/csv";
 import { exportToXLSX, parseXLSX } from "../utils/excel";
 import { FileExtensionSelect } from "./file-extension-select";
-import { ImportExport } from "./import-export";
+import { ImportExport } from "../../components/ui/import-export";
 
 type HeaderProps = {
 	entries: StatEntry[];

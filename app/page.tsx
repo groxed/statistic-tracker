@@ -1,10 +1,10 @@
-'use client'
+"use client";
 import { useEffect, useState } from "react";
 import { Header } from "./components/header";
 import StatAccordion from "./components/stat-accordion";
 import StatChart from "./components/stat-chart";
 import StatForm from "./components/stat-form";
-import { ToastNotification } from "./components/ui/notification";
+import { ToastNotification } from "../components/ui/notification";
 import WeeksCalculatorForm from "./components/weeks-calculator-form";
 import { useNotification } from "./hooks";
 import type { StatEntry } from "./types";

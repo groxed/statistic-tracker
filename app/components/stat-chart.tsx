@@ -3,7 +3,7 @@ import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { StatEntry, TimeRange } from "../types";
 import { calculateCheckpoints } from "../utils/checkpoint";
-import { Container } from "./ui/container";
+import { Container } from "../../components/ui/container";
 
 interface StatChartProps {
 	entries: StatEntry[];

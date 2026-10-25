@@ -1,9 +1,9 @@
 import { type SubmitEvent, useState } from "react";
 import type { StatEntry } from "../types";
 import { getTodayString } from "../utils";
-import { Checkbox } from "./ui/checkbox";
-import { Form } from "./ui/form";
-import { Input } from "./ui/input";
+import { Checkbox } from "../../components/ui/checkbox";
+import { Form } from "../../components/ui/form";
+import { Input } from "../../components/ui/input";
 
 interface StatFormProps {
 	onSubmit: (entry: Omit<StatEntry, "id">) => void;
