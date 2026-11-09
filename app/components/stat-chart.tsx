@@ -1,9 +1,10 @@
+'use client'
 import { Activity, Calendar } from "lucide-react";
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { StatEntry, TimeRange } from "../types";
-import { calculateCheckpoints } from "../utils/checkpoint";
 import { Container } from "../../components/ui/container";
+import type { StatEntry, TimeRange } from "../types";
+import { calculateCheckpoint } from "../utils/checkpoint";
 
 interface StatChartProps {
 	entries: StatEntry[];
@@ -17,17 +18,12 @@ export default function StatChart({ entries }: StatChartProps) {
 	const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(
 		null,
 	);
-	const containerRef = useRef<HTMLDivElement>(null);
 	const [dimensions, setDimensions] = useState({ width: 600, height: 320 });
 
-	const getTodayString = () => {
-		const d = new Date();
-		const year = d.getFullYear();
-		const month = String(d.getMonth() + 1).padStart(2, "0");
-		const day = String(d.getDate()).padStart(2, "0");
-		return `${year}-${month}-${day}`;
-	};
-	const todayStr = getTodayString();
+	const containerRef = useRef<HTMLDivElement>(null);
+
+
+	const today = new Date()
 
 	// Update dimensions based on container width
 	useEffect(() => {
@@ -47,31 +43,20 @@ export default function StatChart({ entries }: StatChartProps) {
 		return () => resizeObserver.disconnect();
 	}, []);
 
-	// 1. Sort entries chronologically
-	const sortedEntries = [...entries].sort((a, b) =>
-		a.date.localeCompare(b.date),
-	);
-
-	// Compute checkpoint calculations
-	const checkpointMapping = calculateCheckpoints(entries);
-
-	// 2. Filter entries based on the selected time range
-	const getFilteredEntries = () => {
-		if (sortedEntries.length === 0) return [];
-		if (timeRange === "all") return sortedEntries;
+	const getFilteredEntries = (rawEntries: StatEntry[]) => {
+		if (rawEntries.length === 0) return [];
+		if (timeRange === "all") return rawEntries;
 		if (timeRange === "custom") {
-			return sortedEntries.filter((entry) => {
+			return rawEntries.filter((entry) => {
 				if (customStartDate && entry.date < customStartDate) return false;
 				if (customEndDate && entry.date > customEndDate) return false;
 				return true;
 			});
 		}
 
-		// Find the latest entry date as anchor to make historical datasets look beautiful
-		const latestDateStr = sortedEntries[sortedEntries.length - 1].date;
-		const anchorDate = new Date(latestDateStr);
+		const anchorDate = new Date();
 
-		return sortedEntries.filter((entry) => {
+		return rawEntries.filter((entry) => {
 			const entryDate = new Date(entry.date);
 			const diffTime = anchorDate.getTime() - entryDate.getTime();
 			const diffDays = diffTime / (1000 * 60 * 60 * 24);
@@ -82,28 +67,17 @@ export default function StatChart({ entries }: StatChartProps) {
 			if (timeRange === "1y") return diffDays <= 365;
 			return true;
 		});
-	};
+	}
 
-	const filtered = getFilteredEntries();
-
-	// Calculate statistics for the current filtered range (using statistic entries only)
-	const statEntries = filtered.filter(
-		(e) => e.value !== null && e.value !== undefined,
-	) as (StatEntry & { value: number })[];
-	const values = statEntries.map((e) => e.value);
+	const filtered = useMemo(() => getFilteredEntries(entries).sort((a,b)=>new Date(a.date) > new Date(b.date) ? 1 :-1),[getFilteredEntries, entries]);
+	const values = filtered.map((e) => e.value).filter(
+		(v) => v !== null && v !== undefined,
+	);
 	const maxVal = values.length ? Math.max(...values) : 0;
 	const minVal = values.length ? Math.min(...values) : 0;
 	const avgVal = values.length
 		? values.reduce((sum, v) => sum + v, 0) / values.length
 		: 0;
-
-	// For change percentage, use the last two statistic entries
-	const allStatEntries = sortedEntries.filter(
-		(e) => e.value !== null && e.value !== undefined,
-	) as (StatEntry & { value: number })[];
-	const latestVal = allStatEntries.length
-		? allStatEntries[allStatEntries.length - 1].value
-		: null;
 
 	// Padding and margins for the SVG plotting area
 	const padding = { top: 20, right: 35, bottom: 45, left: 55 };
@@ -278,7 +252,7 @@ export default function StatChart({ entries }: StatChartProps) {
 					</div>
 					<div className="flex items-baseline justify-between mt-1">
 						<span className="text-xl font-bold text-[#fafafa] font-mono tracking-tight">
-							{latestVal !== null ? latestVal : "—"}
+							{filtered.slice(-1)[0]?.value != null ? filtered.slice(-1)[0].value : "—"}
 						</span>
 					</div>
 				</Container>
@@ -541,7 +515,7 @@ export default function StatChart({ entries }: StatChartProps) {
 								{points
 									.filter((pt) => pt.entry.isEvent)
 									.map((pt) => {
-										const isFuture = pt.entry.date > todayStr;
+										const isFuture = new Date(pt.entry.date) > today;
 										return (
 											<line
 												key={`event-line-${pt.entry.date + pt.index}`}
@@ -564,7 +538,7 @@ export default function StatChart({ entries }: StatChartProps) {
 									const isEvt = pt.entry.isEvent;
 
 									if (isEvt) {
-										const isFuture = pt.entry.date > todayStr;
+										const isFuture = new Date(pt.entry.date) > today;
 										const eventColor = isFuture ? "#f59e0b" : "#10b981";
 										const eventBorderColor = isFuture ? "#d97706" : "#059669";
 										return (
@@ -671,8 +645,8 @@ export default function StatChart({ entries }: StatChartProps) {
 								hoveredIndex !== null &&
 								filtered[hoveredIndex] &&
 								(() => {
-									const hoveredEntry = filtered[hoveredIndex];
-									const chkInfo = checkpointMapping[hoveredEntry.id];
+									const prevOfType = filtered.slice(0, hoveredIndex).findLast((e)=>filtered[hoveredIndex].isEvent ? e.isEvent:e.isCheckpoint)
+									const hoveredEntry = calculateCheckpoint(filtered[hoveredIndex], prevOfType ?? null);
 									return (
 										<div
 											className="absolute pointer-events-none p-2.5 rounded border border-[#27272a] bg-[#18181b] shadow-xl flex flex-col text-[10px] transition-all duration-75 ease-out transform -translate-x-1/2 -translate-y-3/4 z-50"
@@ -682,14 +656,14 @@ export default function StatChart({ entries }: StatChartProps) {
 											}}
 											id="chart-tooltip-bubble"
 										>
-											{hoveredEntry.isEvent ? (
+											{!hoveredEntry.value ? (
 												<span
-													className={`font-bold font-sans text-[11px] mb-0.5 ${hoveredEntry.date > todayStr ? "text-amber-400" : "text-emerald-400"}`}
+													className={`font-bold font-sans text-[11px] mb-0.5 ${hoveredEntry.date > today ? "text-amber-400" : "text-emerald-400"}`}
 												>
-													{hoveredEntry.date > todayStr
+													{hoveredEntry.date > today
 														? "PLANNED EVENT:"
 														: "EVENT:"}{" "}
-													{hoveredEntry.eventName || "Milestone Event"}
+													{hoveredEntry.eventText || "Milestone Event"}
 												</span>
 											) : (
 												<span className="font-bold text-[#fafafa] font-mono">
@@ -697,24 +671,24 @@ export default function StatChart({ entries }: StatChartProps) {
 												</span>
 											)}
 											<span className="text-[#71717a] font-mono whitespace-nowrap mt-0.5">
-												DATE: {formatDateLabel(hoveredEntry.date)}
+												DATE: {formatDateLabel(hoveredEntry.date.toUTCString())}
 											</span>
-											{hoveredEntry.isCheckpoint && !hoveredEntry.isEvent && (
+											{hoveredEntry.value && !hoveredEntry.eventText && (
 												<span className="text-blue-400 font-bold font-mono text-[9px] mt-1.5 uppercase tracking-wider bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20 text-center">
 													Checkpoint
 												</span>
 											)}
 
-											{(chkInfo?.checkpointText || chkInfo?.eventText) && (
+											{(hoveredEntry.checkpointText || hoveredEntry.eventText) && (
 												<div className="flex flex-col gap-1 mt-1.5 border-t border-[#27272a]/60 pt-1.5 text-[8.5px] uppercase tracking-wider text-center">
-													{chkInfo.checkpointText && (
+													{hoveredEntry.value && (
 														<span className="text-blue-400 font-mono">
-															{chkInfo.checkpointText}
+															{hoveredEntry.checkpointText}
 														</span>
 													)}
-													{chkInfo.eventText && (
+													{hoveredEntry.eventText && (
 														<span className="text-emerald-400 font-mono">
-															{chkInfo.eventText}
+															{hoveredEntry.eventText}
 														</span>
 													)}
 												</div>

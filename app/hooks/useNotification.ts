@@ -1,4 +1,4 @@
-import { useState } from "react";
+'use client';import { useState } from "react";
 
 export type NotificationType = "success" | "error";
 

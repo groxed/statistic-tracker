@@ -1,4 +1,4 @@
-import type { ElementType } from "react";
+'use client';import type { ElementType } from "react";
 
 type CustomIconProps = {
 	Element: ElementType;

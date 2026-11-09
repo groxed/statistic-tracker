@@ -1,3 +1,5 @@
+
+'use client'
 import {
 	AlertTriangle,
 	ArrowUpDown,
@@ -12,7 +14,6 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { StatEntry } from "../types";
-import { calculateCheckpoints } from "../utils/checkpoint";
 
 interface StatAccordionProps {
 	entries: StatEntry[];
@@ -71,8 +72,6 @@ export default function StatAccordion({
 		return `${day}.${month}.${year}`;
 	};
 
-	// Compute all checkpoint calculations
-	const checkpointMapping = calculateCheckpoints(entries);
 
 	// Group entries and sort
 	const sortedEntries = [...entries].sort((a, b) => {
@@ -423,7 +422,7 @@ export default function StatAccordion({
 																)}
 
 																<div className="flex flex-col gap-1">
-																	{checkpointMapping[entry.id]
+																	{/* {checkpointMapping[entry.id]
 																		?.checkpointText && (
 																		<span className="text-[9px] font-mono text-blue-400 uppercase tracking-wider bg-blue-500/5 border border-blue-500/10 px-1.5 py-0.5 rounded">
 																			{
@@ -436,7 +435,7 @@ export default function StatAccordion({
 																		<span className="text-[9px] font-mono text-emerald-400 uppercase tracking-wider bg-emerald-500/5 border border-emerald-500/10 px-1.5 py-0.5 rounded">
 																			{checkpointMapping[entry.id]?.eventText}
 																		</span>
-																	)}
+																	)} */}
 																</div>
 															</div>
 
