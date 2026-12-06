@@ -33,7 +33,7 @@ export const StockUI = ({ stock }: StockUIProps) => {
 		<div className="flex flex-col gap-15 p-10">
 			<div className="flex flex-col gap-4">
 				<h1 className="text-2xl">Add stock</h1>
-				<form onSubmit={onAdd} className="flex gap-4">
+				<form onSubmit={onAdd} className="flex flex-col md:flex-row gap-4">
 					<label htmlFor="stockName">Name</label>
 					<input
 						id="stockName"
@@ -67,7 +67,7 @@ export const StockUI = ({ stock }: StockUIProps) => {
 					</button>
 				</form>
 			</div>
-			<div className="grid grid-cols-4 gap-4">
+			<div className="grid grid-cols-1 md:grid-cols-4 gap-4">
 				{stock.map((item) => (
 					<div
 						key={item.name}
