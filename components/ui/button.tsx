@@ -1,4 +1,5 @@
-'use client';import type { ButtonHTMLAttributes, PropsWithChildren } from "react";
+"use client";
+import type { ButtonHTMLAttributes, PropsWithChildren } from "react";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {};
 

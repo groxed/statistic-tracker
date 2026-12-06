@@ -1,4 +1,5 @@
-'use client';import type { InputHTMLAttributes } from "react";
+"use client";
+import type { InputHTMLAttributes } from "react";
 
 type CheckboxProps = InputHTMLAttributes<HTMLInputElement> & { label: string };
 

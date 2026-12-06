@@ -28,19 +28,17 @@ export const Header = ({
 		const parsedResult = await (fileExtension === FileExtension.CSV
 			? parseCSV(buffer as string)
 			: parseXLSX(buffer as ArrayBuffer));
-		console.log(parsedResult);
 		return parsedResult;
 	};
 
 	const exportEntries = () => {
-		if (entries.length === 0 ) {
+		if (entries.length === 0) {
 			showNotification?.("No data available to export.", "error");
 			return;
 		}
 
 		const exportFn =
 			fileExtension === FileExtension.CSV ? exportToCSV : exportToXLSX;
-
 
 		exportFn(entries, "timeseries_statistics");
 		showNotification?.("Entries exported successfully!", "success");

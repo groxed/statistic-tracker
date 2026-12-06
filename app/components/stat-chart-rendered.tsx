@@ -1,0 +1,514 @@
+"use client";
+
+import { Activity, Calendar } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Container } from "../../components/ui/container";
+import type { StatEntry, TimeRange } from "../types";
+import { calculateCheckpoint } from "../utils/checkpoint";
+import {
+	getCustomFilteredEntries,
+	getFilteredEntries,
+	getSortedEntries,
+	getValuesStats,
+} from "./helpers";
+
+type StatChartRenderedProps = {
+	sortedEntries: StatEntry[];
+	resetTimeRange: () => void;
+};
+
+export function StatChartRendered({
+	sortedEntries,
+	resetTimeRange,
+}: StatChartRenderedProps) {
+	const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+	const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(
+		null,
+	);
+	const [dimensions, setDimensions] = useState({ width: 600, height: 320 });
+	const today = new Date();
+
+	const containerRef = useRef<HTMLDivElement>(null);
+
+	const parseDateToUnix = (dateStr: string) => new Date(dateStr).getTime();
+
+	// Timestamps for X-axis (all entries have dates)
+	const timestamps = sortedEntries.map((e) => parseDateToUnix(e.date));
+	const minTime = timestamps.length ? Math.min(...timestamps) : 0;
+	const maxTime = timestamps.length ? Math.max(...timestamps) : 0;
+
+	const timeSpan = maxTime - minTime || 1; // Avoid divide by zero
+	const { min: minVal, max: maxVal } = getValuesStats(
+		sortedEntries
+			.map((e) => e.value)
+			.filter((v) => v !== null && v !== undefined),
+	);
+
+	// Range for Y-axis (add 15% buffer above and below for breathing room)
+	const valSpan = maxVal - minVal;
+	const yMin = minVal - (valSpan * 0.15 || 5);
+	const yMax = maxVal + (valSpan * 0.15 || 5);
+	const ySpan = yMax - yMin || 1;
+	const padding = { top: 20, right: 35, bottom: 45, left: 55 };
+	const plotWidth = dimensions.width - padding.left - padding.right;
+	const plotHeight = dimensions.height - padding.top - padding.bottom;
+
+	useEffect(() => {
+		if (!containerRef.current) return;
+		const resizeObserver = new ResizeObserver((entries) => {
+			const { width } = entries[0].contentRect;
+			const computedHeight = Math.max(
+				240,
+				Math.min(360, Math.floor(width * 0.4)),
+			);
+			setDimensions({ width: Math.max(300, width), height: computedHeight });
+		});
+		resizeObserver.observe(containerRef.current);
+		return () => resizeObserver.disconnect();
+	}, []);
+
+	// Y-axis gridlines & ticks (usually 4 levels)
+	const yTicks = Array.from({ length: 4 }).map((_, i) => {
+		const val = yMin + (ySpan / 3) * i;
+		const y = padding.top + plotHeight - (i / 3) * plotHeight;
+		return { val: Math.round(val * 10) / 10, y };
+	});
+
+	const formatDateLabel = (dateStr: string) => {
+		const d = new Date(dateStr);
+		if (Number.isNaN(d.getTime())) return dateStr;
+		// Format to "DD.MM.YY"
+		const day = String(d.getDate()).padStart(2, "0");
+		const month = String(d.getMonth() + 1).padStart(2, "0");
+		const year = String(d.getFullYear()).slice(-2);
+		return `${day}.${month}.${year}`;
+	};
+
+	const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+		if (!containerRef.current || points.length === 0) return;
+
+		const rect = e.currentTarget.getBoundingClientRect();
+		const mouseX = e.clientX - rect.left;
+
+		// Find closest point by X coordinate
+		let closestIndex = 0;
+		let minDistance = Infinity;
+
+		points.forEach((p, idx) => {
+			const dist = Math.abs(p.x - mouseX);
+			if (dist < minDistance) {
+				minDistance = dist;
+				closestIndex = idx;
+			}
+		});
+
+		// Only show hover if cursor is relatively close to a point (or generally on chart)
+		if (minDistance < 60) {
+			setHoveredIndex(closestIndex);
+			const activePoint = points[closestIndex];
+			setTooltipPos({
+				x: activePoint.x,
+				y: activePoint.y - 12,
+			});
+		} else {
+			setHoveredIndex(null);
+			setTooltipPos(null);
+		}
+	};
+
+	const handleMouseLeave = () => {
+		setHoveredIndex(null);
+		setTooltipPos(null);
+	};
+
+	// Convert an entry to SVG coordinates
+	const getCoordinates = (entry: StatEntry, _index: number) => {
+		// X Coordinate: distributed linearly across dates
+		let x = padding.left;
+		if (sortedEntries.length > 1) {
+			const time = parseDateToUnix(entry.date);
+			x += ((time - minTime) / timeSpan) * plotWidth;
+		} else {
+			x += plotWidth / 2; // Center single item
+		}
+
+		// Y Coordinate: events sit exactly on the bottom timeline axis
+		let y = padding.top + plotHeight;
+		if (entry.value !== null && entry.value !== undefined) {
+			y =
+				padding.top + plotHeight - ((entry.value - yMin) / ySpan) * plotHeight;
+		}
+		return { x, y };
+	};
+
+	const points = sortedEntries.map((entry, index) => ({
+		...getCoordinates(entry, index),
+		entry,
+		index,
+	}));
+
+	const xTicks = useMemo((): { dateStr: string; x: number }[] => {
+		if (!sortedEntries.length) return [];
+		if (sortedEntries.length <= 4) {
+			return points.map((p) => ({ dateStr: p.entry.date, x: p.x }));
+		}
+
+		return sortedEntries.map((p, i) => ({
+			dateStr: p.isEvent ? p.date : "",
+			x: points[i].x,
+		}));
+	}, [sortedEntries, points]);
+
+	// Create SVG path string for line - ONLY for statistic entries
+	let linePath = "";
+	let areaPath = "";
+
+	const statPoints = points.filter(
+		(p) => p.entry.value !== null && p.entry.value !== undefined,
+	);
+
+	if (statPoints.length > 0) {
+		linePath = statPoints
+			.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`)
+			.join(" ");
+
+		// Close the area path to the bottom of the plot area
+		if (statPoints.length > 1) {
+			const first = statPoints[0];
+			const last = statPoints[statPoints.length - 1];
+			const bottomY = padding.top + plotHeight;
+			areaPath = `${linePath} L ${last.x} ${bottomY} L ${first.x} ${bottomY} Z`;
+		}
+	}
+
+	return (
+		<div
+			ref={containerRef}
+			className="w-full overflow-x-scroll sm:overflow-hidden select-none"
+			id="svg-chart-container"
+		>
+			{sortedEntries.length === 0 ? (
+				<div className="flex flex-col items-center justify-center h-56 text-zinc-500">
+					<Calendar className="w-8 h-8 mb-2 text-zinc-700" />
+					<p className="text-xs">
+						No data available for the selected time range.
+					</p>
+					<button
+						type="button"
+						onClick={resetTimeRange}
+						className="mt-2 text-xs text-blue-500 hover:underline"
+					>
+						Reset range to All Time
+					</button>
+				</div>
+			) : (
+				<>
+					<svg
+						width={dimensions.width}
+						height={dimensions.height}
+						viewBox={`0 0 ${dimensions.width} ${dimensions.height}`}
+						className="overflow-visible"
+						onMouseMove={handleMouseMove}
+						onMouseLeave={handleMouseLeave}
+						id="timeseries-svg-chart"
+						aria-hidden="true"
+					>
+						<defs>
+							<linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
+								<stop offset="0%" stopColor="#3b82f6" stopOpacity="0.2" />
+								<stop offset="100%" stopColor="#3b82f6" stopOpacity="0.00" />
+							</linearGradient>
+							<pattern
+								id="gridPattern"
+								width="20"
+								height="20"
+								patternUnits="userSpaceOnUse"
+							>
+								<path
+									d="M 20 0 L 0 0 0 20"
+									fill="none"
+									stroke="rgba(39, 39, 42, 0.15)"
+									strokeWidth="1"
+								/>
+							</pattern>
+						</defs>
+
+						{/* Decorative Pattern Background */}
+						<rect
+							x={padding.left}
+							y={padding.top}
+							width={plotWidth}
+							height={plotHeight}
+							fill="url(#gridPattern)"
+						/>
+
+						{yTicks.map((tick) => (
+							<g key={`y-grid-${tick.val + tick.y}`} className="opacity-40">
+								<line
+									x1={padding.left}
+									y1={tick.y}
+									x2={dimensions.width - padding.right}
+									y2={tick.y}
+									stroke="#27272a"
+									strokeWidth="1"
+									strokeDasharray="2,2"
+								/>
+								<text
+									x={padding.left - 12}
+									y={tick.y + 4}
+									fill="#71717a"
+									fontSize="9"
+									fontFamily="monospace"
+									textAnchor="end"
+								>
+									{tick.val}
+								</text>
+							</g>
+						))}
+
+						{xTicks.map((tick, i) => (
+							<g key={`x-tick-${tick.dateStr + i}`} className="opacity-40">
+								<line
+									x1={tick.x}
+									y1={padding.top}
+									x2={tick.x}
+									y2={padding.top + plotHeight}
+									stroke="#27272a"
+									strokeWidth="1"
+									strokeDasharray="2,2"
+								/>
+								<text
+									x={tick.x}
+									y={padding.top + plotHeight + 18}
+									fill="#71717a"
+									fontSize="9"
+									fontFamily="monospace"
+									textAnchor="middle"
+								>
+									{formatDateLabel(tick.dateStr)}
+								</text>
+							</g>
+						))}
+
+						{/* Horizontal Zero-line if dataset crosses zero, or simple bottom border */}
+						<line
+							x1={padding.left}
+							y1={padding.top + plotHeight}
+							x2={dimensions.width - padding.right}
+							y2={padding.top + plotHeight}
+							stroke="#27272a"
+							strokeWidth="1"
+						/>
+
+						{/* Area Gradient Fill under the line */}
+						{areaPath && (
+							<path
+								d={areaPath}
+								fill="url(#areaGradient)"
+								className="transition-all duration-500 ease-in-out"
+							/>
+						)}
+
+						{/* Main Trend Line */}
+						{linePath && (
+							<path
+								d={linePath}
+								fill="none"
+								stroke="#3b82f6"
+								strokeWidth="2"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								className="transition-all duration-500 ease-in-out filter drop-shadow-[0_1px_4px_rgba(59,130,246,0.2)]"
+							/>
+						)}
+
+						{/* Vertical event reference lines */}
+						{points
+							.filter((pt) => pt.entry.isEvent)
+							.map((pt) => {
+								const isFuture = new Date(pt.entry.date) > today;
+								return (
+									<line
+										key={`event-line-${pt.entry.date + pt.index}`}
+										x1={pt.x}
+										y1={padding.top}
+										x2={pt.x}
+										y2={padding.top + plotHeight}
+										stroke={isFuture ? "#f59e0b" : "#10b981"}
+										strokeWidth="1"
+										strokeDasharray={isFuture ? "4,4" : "3,3"}
+										className="opacity-60"
+									/>
+								);
+							})}
+
+						{/* Data Points */}
+						{points.map((pt, idx) => {
+							const isHovered = hoveredIndex === idx;
+							const isChk = pt.entry.isCheckpoint;
+							const isEvt = pt.entry.isEvent;
+
+							if (isEvt) {
+								const isFuture = new Date(pt.entry.date) > today;
+								const eventColor = isFuture ? "#f59e0b" : "#10b981";
+								const eventBorderColor = isFuture ? "#d97706" : "#059669";
+								return (
+									<g key={`point-${pt.entry.date + pt.index}`}>
+										{/* Interactive hover padding element */}
+										<circle
+											cx={pt.x}
+											cy={pt.y}
+											r="14"
+											fill="transparent"
+											className="cursor-pointer"
+										/>
+										{/* Halo/Ring for Event Checkpoints */}
+										<circle
+											cx={pt.x}
+											cy={pt.y}
+											r={isHovered ? 12 : 8}
+											fill="none"
+											stroke={eventColor}
+											strokeWidth="1"
+											strokeDasharray="2,2"
+											className="opacity-70 animate-[pulse_2s_infinite]"
+										/>
+										{isHovered && (
+											<circle
+												cx={pt.x}
+												cy={pt.y}
+												r="10"
+												fill="none"
+												stroke={eventColor}
+												strokeWidth="1.5"
+												className="opacity-40"
+											/>
+										)}
+										{/* The physical visible point dot */}
+										<circle
+											cx={pt.x}
+											cy={pt.y}
+											r={isHovered ? 6 : 5}
+											fill={eventColor}
+											stroke={isHovered ? "#ffffff" : eventBorderColor}
+											strokeWidth={isHovered ? 2 : 1}
+											className="transition-all duration-150 ease-out cursor-pointer"
+										/>
+									</g>
+								);
+							}
+
+							return (
+								<g key={`point-${pt.entry.date + pt.index}`}>
+									{/* Interactive hover padding element */}
+									<circle
+										cx={pt.x}
+										cy={pt.y}
+										r="14"
+										fill="transparent"
+										className="cursor-pointer"
+									/>
+									{/* Halo/Ring for Checkpoints */}
+									{isChk && (
+										<circle
+											cx={pt.x}
+											cy={pt.y}
+											r={isHovered ? 10 : 7}
+											fill="none"
+											stroke="#3b82f6"
+											strokeWidth="1"
+											strokeDasharray="2,2"
+											className="opacity-70 animate-[pulse_2s_infinite]"
+										/>
+									)}
+									{isHovered && !isChk && (
+										<circle
+											cx={pt.x}
+											cy={pt.y}
+											r="8"
+											fill="none"
+											stroke="#3b82f6"
+											strokeWidth="1.5"
+											className="opacity-40"
+										/>
+									)}
+									{/* The physical visible point dot */}
+									<circle
+										cx={pt.x}
+										cy={pt.y}
+										r={isHovered ? 5 : isChk ? 4 : 3}
+										fill={isHovered ? "#3b82f6" : isChk ? "#3b82f6" : "#27272a"}
+										stroke={
+											isHovered ? "#ffffff" : isChk ? "#3b82f6" : "#09090b"
+										}
+										strokeWidth={isHovered ? 2 : isChk ? 1.5 : 1}
+										className="transition-all duration-150 ease-out cursor-pointer"
+									/>
+								</g>
+							);
+						})}
+					</svg>
+
+					{/* Dynamic HTML Tooltip over SVG workspace */}
+					{tooltipPos &&
+						hoveredIndex !== null &&
+						sortedEntries[hoveredIndex] &&
+						(() => {
+							const prevOfType = sortedEntries
+								.slice(0, hoveredIndex)
+								.findLast((e) =>
+									sortedEntries[hoveredIndex].isEvent
+										? e.isEvent
+										: e.isCheckpoint,
+								);
+							const hoveredEntry = calculateCheckpoint(
+								sortedEntries[hoveredIndex],
+								prevOfType ?? null,
+							);
+							return (
+								<div
+									className="absolute pointer-events-none p-2.5 rounded border border-[#27272a] bg-[#18181b] shadow-xl flex flex-col text-[10px] transition-all duration-75 ease-out transform -translate-x-1/2 -translate-y-3/4 z-50"
+									style={{
+										left: `${tooltipPos.x}px`,
+										top: `${tooltipPos.y}px`,
+									}}
+									id="chart-tooltip-bubble"
+								>
+									{!hoveredEntry.value ? (
+										<span
+											className={`font-bold font-sans text-[11px] mb-0.5 ${hoveredEntry.date > today ? "text-amber-400" : "text-emerald-400"}`}
+										>
+											{hoveredEntry.date > today ? "PLANNED EVENT:" : "EVENT:"}{" "}
+											{hoveredEntry.text}
+										</span>
+									) : (
+										<span className="font-bold text-[#fafafa] font-mono">
+											VAL: {hoveredEntry.value}
+										</span>
+									)}
+									<span className="text-[#71717a] font-mono whitespace-nowrap mt-0.5">
+										DATE: {formatDateLabel(hoveredEntry.date.toUTCString())}
+									</span>
+									{hoveredEntry.isMilestone && (
+										<span className="text-blue-400 font-bold font-mono text-[9px] mt-1.5 uppercase tracking-wider bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20 text-center">
+											Checkpoint
+										</span>
+									)}
+
+									{hoveredEntry.text && (
+										<div className="flex flex-col gap-1 mt-1.5 border-t border-[#27272a]/60 pt-1.5 text-[8.5px] uppercase tracking-wider text-center">
+											<span
+												className={`${hoveredEntry.value ? "text-blue-400" : "text-emerald-400"} font-mono`}
+											>
+												{hoveredEntry.text}
+											</span>
+										</div>
+									)}
+								</div>
+							);
+						})()}
+				</>
+			)}
+		</div>
+	);
+}

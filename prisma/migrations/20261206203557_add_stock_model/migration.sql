@@ -1,0 +1,10 @@
+-- CreateTable
+CREATE TABLE "stock" (
+    "id" BIGSERIAL NOT NULL,
+    "amount" DOUBLE PRECISION NOT NULL,
+    "dailyAmount" DOUBLE PRECISION NOT NULL,
+    "dateOfLog" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "runsOutOn" TIMESTAMPTZ(6) NOT NULL,
+
+    CONSTRAINT "stock_pkey" PRIMARY KEY ("id")
+);

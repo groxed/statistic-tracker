@@ -1,4 +1,4 @@
-"use server"
+"use server";
 import { onRequestError } from "@/lib/api-server";
 import { prisma } from "@/lib/prisma";
 import {
@@ -9,7 +9,6 @@ import {
 } from "@/lib/validations";
 import { revalidatePath } from "next/cache";
 
-
 export async function updateEvent(id: number, data: UpdateEventInput) {
 	try {
 		const validatedData = updateEventSchema.parse(data);
@@ -17,7 +16,7 @@ export async function updateEvent(id: number, data: UpdateEventInput) {
 		revalidatePath("/");
 		return await prisma.events.update({
 			data: validatedData,
-			where: {id}
+			where: { id },
 		});
 	} catch (error) {
 		onRequestError("event", error);
@@ -31,7 +30,8 @@ export async function updateStatistic(id: number, data: UpdateStatisticInput) {
 
 		revalidatePath("/");
 		return await prisma.statistics.update({
-			data: validatedData,where: {id}
+			data: validatedData,
+			where: { id },
 		});
 	} catch (error) {
 		onRequestError("statistic", error);

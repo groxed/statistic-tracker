@@ -1,4 +1,5 @@
-"use server"
+"use server";
+
 import { onRequestError } from "@/lib/api-server";
 import { prisma } from "@/lib/prisma";
 
@@ -16,6 +17,15 @@ export async function getAll() {
 		return { statistics, events };
 	} catch (error) {
 		onRequestError("all", error);
+		throw new Error();
+	}
+}
+
+export async function getStock() {
+	try {
+		return await prisma.stock.findMany();
+	} catch (error) {
+		onRequestError("stock", error);
 		throw new Error();
 	}
 }

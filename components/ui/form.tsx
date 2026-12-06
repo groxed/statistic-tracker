@@ -1,4 +1,5 @@
-'use client';import { AlertCircle, Plus } from "lucide-react";
+"use client";
+import { AlertCircle, Plus } from "lucide-react";
 import type { PropsWithChildren, SubmitEventHandler } from "react";
 import { Button } from "./button";
 import { CustomIcon } from "./custom-icon";

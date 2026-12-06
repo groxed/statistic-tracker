@@ -1,24 +1,31 @@
-import { timingSafeEqual, createHash } from "node:crypto";
+"use server";
+
+import bcrypt from "bcrypt";
 import { NextResponse } from "next/server";
 import { createSession } from "@/lib/auth";
 
-export const runtime = "nodejs";
+interface Credentials {
+	password: string;
+}
 
-export async function POST(request: Request) {
+async function verifySecret(plainText: string, hash: string) {
 	try {
-		const { password } = await request.json();
+		return await bcrypt.compare(plainText, hash);
+	} catch (error) {
+		console.error("Error during comparison:", error);
+		return false;
+	}
+}
 
+export async function login(credentials: Credentials) {
+	try {
+		const { password } = credentials;
 		const expected = process.env.APP_PASSWORD;
 
 		if (typeof password !== "string" || !expected) {
 			return NextResponse.json({ error: "Invalid password" }, { status: 401 });
 		}
-
-		const actualHash = createHash("sha256").update(password).digest();
-
-		const expectedHash = createHash("sha256").update(expected).digest();
-
-		if (!timingSafeEqual(actualHash, expectedHash)) {
+		if (!verifySecret(password, expected)) {
 			return NextResponse.json({ error: "Invalid password" }, { status: 401 });
 		}
 

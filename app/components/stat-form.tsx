@@ -1,4 +1,5 @@
-'use client';import { type SubmitEvent, useState } from "react";
+"use client";
+import { type SubmitEvent, useState } from "react";
 import type { StatEntry } from "../types";
 import { getTodayString } from "../utils";
 import { Checkbox } from "../../components/ui/checkbox";

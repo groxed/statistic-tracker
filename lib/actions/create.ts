@@ -1,4 +1,7 @@
-'use server'
+"use server";
+
+import { revalidatePath } from "next/cache";
+import type { StatEntry } from "@/app/types";
 import { onRequestError } from "@/lib/api-server";
 import { prisma } from "@/lib/prisma";
 import {
@@ -7,11 +10,15 @@ import {
 	createEventSchema,
 	createStatisticSchema,
 } from "@/lib/validations";
-import type { StatEntry } from "@/app/types";
-import { revalidatePath } from "next/cache";
+import { type CreateStockInput, createStockSchema } from "../validations/stock";
 
 export async function createBulk(data: StatEntry[]) {
 	try {
+		await Promise.all([
+			prisma.events.deleteMany(),
+			prisma.statistics.deleteMany(),
+		]);
+
 		const createStatisticsData: CreateStatisticInput[] = [];
 		const createEventsData: CreateEventInput[] = [];
 
@@ -69,11 +76,32 @@ export async function createStatistic(data: CreateStatisticInput) {
 		const validatedData = createStatisticSchema.parse(data);
 
 		revalidatePath("/");
-		return await prisma.statistics.createMany({
+		return await prisma.statistics.create({
 			data: validatedData,
 		});
 	} catch (error) {
 		onRequestError("statistic", error);
+		throw new Error();
+	}
+}
+
+export async function createStockItem(data: CreateStockInput) {
+	try {
+		const validatedData = createStockSchema.parse(data);
+
+		const daysToUse = Math.ceil(
+			validatedData.amount / validatedData.dailyAmount,
+		);
+
+		const runsOutOn = new Date();
+		runsOutOn.setDate(runsOutOn.getDate() + daysToUse);
+
+		revalidatePath("/stock");
+		return await prisma.stock.create({
+			data: { ...validatedData, runsOutOn },
+		});
+	} catch (error) {
+		onRequestError("stock", error);
 		throw new Error();
 	}
 }

@@ -1,4 +1,5 @@
-'use client';import { type SubmitEvent, useState } from "react";
+"use client";
+import { type SubmitEvent, useState } from "react";
 import { getDefaultFormattedDate, getTodayString } from "../utils";
 import { Form } from "../../components/ui/form";
 import { Input } from "../../components/ui/input";

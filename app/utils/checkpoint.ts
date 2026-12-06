@@ -52,12 +52,10 @@ export function formatTimePassed(
 }
 
 export interface CheckpointData {
-	daysPassedCheckpoint: number | null;
-	checkpointText: string;
-	daysPassedEvent: number | null;
-	eventText: string;
-	date: Date,
-	value: number|null|undefined
+	text: string;
+	date: Date;
+	value: number | null | undefined;
+	isMilestone: boolean;
 }
 
 /**
@@ -65,51 +63,34 @@ export interface CheckpointData {
  * Returns a mapping of entry ID to checkpoint and event tracking information.
  */
 export function calculateCheckpoint(
-
 	entry: StatEntry,
-	previousEntry: StatEntry |null
-): CheckpointData{
-
+	previousEntry: StatEntry | null,
+): CheckpointData {
 	const msPerDay = 1000 * 60 * 60 * 24;
 
-		const itemData: CheckpointData = {
-			daysPassedCheckpoint: null,
-			checkpointText: "",
-			daysPassedEvent: null,
-			eventText: "",
-			date: new Date(entry.date),
-			value: entry.value
-		};
+	const itemData: CheckpointData = {
+		text: "",
+		date: new Date(entry.date),
+		value: entry.value,
+		isMilestone: !!entry.isCheckpoint,
+	};
 
-		if (previousEntry) {
-			if (previousEntry.isEvent) {
-				const startMs = getUTCDate(previousEntry.date);
-				const endMs = getUTCDate(entry.date);
-				const diffDays = Math.round((endMs - startMs) / msPerDay);
-				if (diffDays >= 0) {
-					itemData.daysPassedEvent = diffDays;
-					itemData.eventText = formatTimePassed(
+	if (previousEntry) {
+		const startMs = getUTCDate(previousEntry.date);
+		const endMs = getUTCDate(entry.date);
+		const diffDays = Math.round((endMs - startMs) / msPerDay);
+
+		if (diffDays >= 0) {
+			itemData.text = previousEntry.isEvent
+				? formatTimePassed(
 						previousEntry.date,
 						entry.date,
 						"event",
 						previousEntry.eventName,
-					);
-				}
-			}else{
-				const startMs = getUTCDate(previousEntry.date);
-				const endMs = getUTCDate(entry.date);
-				const diffDays = Math.round((endMs - startMs) / msPerDay);
-				if (diffDays >= 0) {
-					itemData.daysPassedCheckpoint = diffDays;
-					itemData.checkpointText = formatTimePassed(
-						previousEntry.date,
-						entry.date,
-						"checkpoint",
-					);
-				}
-			}
+					)
+				: formatTimePassed(previousEntry.date, entry.date, "checkpoint");
 		}
-
+	}
 
 	return itemData;
 }

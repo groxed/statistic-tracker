@@ -1,4 +1,5 @@
-'use client';import { Download, Upload } from "lucide-react";
+"use client";
+import { Download, Upload } from "lucide-react";
 import { useRef } from "react";
 import type { FileExtension } from "../../app/constants";
 import type { StatEntry } from "../../app/types";
