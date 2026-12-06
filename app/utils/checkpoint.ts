@@ -52,73 +52,45 @@ export function formatTimePassed(
 }
 
 export interface CheckpointData {
-	daysPassedCheckpoint: number | null;
-	checkpointText: string;
-	daysPassedEvent: number | null;
-	eventText: string;
+	text: string;
+	date: Date;
+	value: number | null | undefined;
+	isMilestone: boolean;
 }
 
 /**
  * Computes the distance since the last checkpoint and last event for each entry in chronological order.
  * Returns a mapping of entry ID to checkpoint and event tracking information.
  */
-export function calculateCheckpoints(
-	entries: StatEntry[],
-): Record<string, CheckpointData | null> {
-	const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
-	const mapping: Record<string, CheckpointData | null> = {};
-
-	let lastCheckpoint: StatEntry | null = null;
-	let lastEvent: StatEntry | null = null;
+export function calculateCheckpoint(
+	entry: StatEntry,
+	previousEntry: StatEntry | null,
+): CheckpointData {
 	const msPerDay = 1000 * 60 * 60 * 24;
 
-	for (const entry of sorted) {
-		const itemData: CheckpointData = {
-			daysPassedCheckpoint: null,
-			checkpointText: "",
-			daysPassedEvent: null,
-			eventText: "",
-		};
+	const itemData: CheckpointData = {
+		text: "",
+		date: new Date(entry.date),
+		value: entry.value,
+		isMilestone: !!entry.isCheckpoint,
+	};
 
-		if (lastCheckpoint) {
-			const startMs = getUTCDate(lastCheckpoint.date);
-			const endMs = getUTCDate(entry.date);
-			const diffDays = Math.round((endMs - startMs) / msPerDay);
-			if (diffDays >= 0) {
-				itemData.daysPassedCheckpoint = diffDays;
-				itemData.checkpointText = formatTimePassed(
-					lastCheckpoint.date,
-					entry.date,
-					"checkpoint",
-				);
-			}
-		}
+	if (previousEntry) {
+		const startMs = getUTCDate(previousEntry.date);
+		const endMs = getUTCDate(entry.date);
+		const diffDays = Math.round((endMs - startMs) / msPerDay);
 
-		if (lastEvent) {
-			const startMs = getUTCDate(lastEvent.date);
-			const endMs = getUTCDate(entry.date);
-			const diffDays = Math.round((endMs - startMs) / msPerDay);
-			if (diffDays >= 0) {
-				itemData.daysPassedEvent = diffDays;
-				itemData.eventText = formatTimePassed(
-					lastEvent.date,
-					entry.date,
-					"event",
-					lastEvent.eventName,
-				);
-			}
-		}
-
-		mapping[entry.id] = itemData;
-
-		// Update references for subsequent entries
-		if (entry.isCheckpoint && !entry.isEvent) {
-			lastCheckpoint = entry;
-		}
-		if (entry.isEvent) {
-			lastEvent = entry;
+		if (diffDays >= 0) {
+			itemData.text = previousEntry.isEvent
+				? formatTimePassed(
+						previousEntry.date,
+						entry.date,
+						"event",
+						previousEntry.eventName,
+					)
+				: formatTimePassed(previousEntry.date, entry.date, "checkpoint");
 		}
 	}
 
-	return mapping;
+	return itemData;
 }

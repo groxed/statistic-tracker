@@ -1,3 +1,4 @@
+"use client";
 import {
 	AlertTriangle,
 	ArrowUpDown,
@@ -12,12 +13,11 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { StatEntry } from "../types";
-import { calculateCheckpoints } from "../utils/checkpoint";
 
 interface StatAccordionProps {
 	entries: StatEntry[];
 	onUpdateEntry: (id: string, updated: Omit<StatEntry, "id">) => void;
-	onDeleteEntry: (id: string) => void;
+	onDeleteEntry: (type: "event" | "statistic", id: number) => void;
 }
 
 export default function StatAccordion({
@@ -70,9 +70,6 @@ export default function StatAccordion({
 		const year = d.getFullYear();
 		return `${day}.${month}.${year}`;
 	};
-
-	// Compute all checkpoint calculations
-	const checkpointMapping = calculateCheckpoints(entries);
 
 	// Group entries and sort
 	const sortedEntries = [...entries].sort((a, b) => {
@@ -166,7 +163,6 @@ export default function StatAccordion({
 		setEditingId(null);
 	};
 
-	// Cancel Editing
 	const handleCancelEdit = () => {
 		setEditingId(null);
 		setEditError("");
@@ -174,7 +170,6 @@ export default function StatAccordion({
 
 	return (
 		<div className="w-full flex flex-col gap-4" id="stats-accordion-widget">
-			{/* List Header controls */}
 			<div className="flex items-center justify-between border-b border-[#27272a] pb-3">
 				<h3 className="text-xs font-bold uppercase tracking-widest text-[#71717a] flex items-center gap-2">
 					<Clock className="w-4 h-4 text-blue-500" />
@@ -423,7 +418,7 @@ export default function StatAccordion({
 																)}
 
 																<div className="flex flex-col gap-1">
-																	{checkpointMapping[entry.id]
+																	{/* {checkpointMapping[entry.id]
 																		?.checkpointText && (
 																		<span className="text-[9px] font-mono text-blue-400 uppercase tracking-wider bg-blue-500/5 border border-blue-500/10 px-1.5 py-0.5 rounded">
 																			{
@@ -436,7 +431,7 @@ export default function StatAccordion({
 																		<span className="text-[9px] font-mono text-emerald-400 uppercase tracking-wider bg-emerald-500/5 border border-emerald-500/10 px-1.5 py-0.5 rounded">
 																			{checkpointMapping[entry.id]?.eventText}
 																		</span>
-																	)}
+																	)} */}
 																</div>
 															</div>
 
@@ -454,7 +449,10 @@ export default function StatAccordion({
 																		<button
 																			type="button"
 																			onClick={() => {
-																				onDeleteEntry(entry.id);
+																				onDeleteEntry(
+																					entry.isEvent ? "event" : "statistic",
+																					+entry.id,
+																				);
 																				setConfirmDeleteId(null);
 																			}}
 																			className="bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded transition-all"

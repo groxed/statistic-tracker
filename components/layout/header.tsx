@@ -1,16 +1,18 @@
+"use client";
+
 import { useState } from "react";
-import { FileExtension } from "../constants";
-import type { NotificationType } from "../hooks";
-import type { StatEntry } from "../types";
-import { exportToCSV, parseCSV } from "../utils/csv";
-import { exportToXLSX, parseXLSX } from "../utils/excel";
-import { FileExtensionSelect } from "./file-extension-select";
-import { ImportExport } from "./import-export";
+import { FileExtensionSelect } from "../../app/components/file-extension-select";
+import { FileExtension } from "../../app/constants";
+import type { NotificationType } from "../../app/hooks";
+import type { StatEntry } from "../../app/types";
+import { exportToCSV, parseCSV } from "../../app/utils/csv";
+import { exportToXLSX, parseXLSX } from "../../app/utils/excel";
+import { ImportExport } from "../ui/import-export";
 
 type HeaderProps = {
-	entries: StatEntry[];
-	showNotification: (message: string, type: NotificationType) => void;
+	showNotification?: (message: string, type: NotificationType) => void;
 	updateEntries: (newEntries: StatEntry[]) => void;
+	entries: StatEntry[];
 };
 
 export const Header = ({
@@ -23,15 +25,15 @@ export const Header = ({
 	);
 
 	const importEntries = async (buffer: ArrayBuffer | string) => {
-		const result = await (fileExtension === FileExtension.CSV
+		const parsedResult = await (fileExtension === FileExtension.CSV
 			? parseCSV(buffer as string)
 			: parseXLSX(buffer as ArrayBuffer));
-		return result;
+		return parsedResult;
 	};
 
 	const exportEntries = () => {
 		if (entries.length === 0) {
-			showNotification("No data available to export.", "error");
+			showNotification?.("No data available to export.", "error");
 			return;
 		}
 
@@ -39,7 +41,7 @@ export const Header = ({
 			fileExtension === FileExtension.CSV ? exportToCSV : exportToXLSX;
 
 		exportFn(entries, "timeseries_statistics");
-		showNotification("Entries exported successfully!", "success");
+		showNotification?.("Entries exported successfully!", "success");
 	};
 
 	return (
@@ -53,9 +55,9 @@ export const Header = ({
 					importFunc={importEntries}
 					fileExtension={fileExtension}
 					onExport={exportEntries}
-					onError={(message) => showNotification(message, "error")}
-					onSuccess={(message) => showNotification(message, "success")}
-					onUpdateEntries={updateEntries}
+					onError={(message) => showNotification?.(message, "error")}
+					onSuccess={(message) => showNotification?.(message, "success")}
+					onImport={updateEntries}
 				/>
 			</div>
 		</header>

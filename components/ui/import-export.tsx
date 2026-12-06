@@ -1,11 +1,12 @@
+"use client";
 import { Download, Upload } from "lucide-react";
 import { useRef } from "react";
-import type { FileExtension } from "../constants";
-import type { StatEntry } from "../types";
+import type { FileExtension } from "../../app/constants";
+import type { StatEntry } from "../../app/types";
 
 type ImportExportProps = {
 	importFunc: (file: ArrayBuffer | string) => Promise<Omit<StatEntry, "id">[]>;
-	onUpdateEntries: (newEntries: StatEntry[]) => void;
+	onImport: (entries: StatEntry[]) => void;
 	onExport: () => void;
 	onError: (message: string) => void;
 	onSuccess: (message: string) => void;
@@ -16,7 +17,7 @@ export const ImportExport = ({
 	importFunc,
 	onExport,
 	onError,
-	onUpdateEntries,
+	onImport,
 	onSuccess,
 	fileExtension,
 }: ImportExportProps) => {
@@ -67,11 +68,9 @@ export const ImportExport = ({
 				});
 
 				const mergedList = Array.from(mergedMap.values());
-				onUpdateEntries(mergedList);
+				onImport(mergedList);
 
-				onSuccess(
-					`Successfully imported and merged ${newEntries.length} entries!`,
-				);
+				onSuccess(`Successfully imported ${newEntries.length} entries!`);
 			} catch (err) {
 				console.error(`Error importing ${fileExtension}:`, err);
 				onError("Failed to parse file. Ensure valid columns.");
