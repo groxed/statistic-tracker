@@ -1,9 +1,9 @@
 "use client";
 
 import { type SubmitEvent, useState } from "react";
+import { InputLegacy } from "@/components/ui/input-legacy";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Form } from "../../components/ui/form";
-import { Input } from "../../components/ui/input";
 import type { StatEntry } from "../types";
 
 interface StatFormProps {
@@ -69,7 +69,7 @@ export default function StatForm({ onSubmit }: StatFormProps) {
 			error={error}
 		>
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-				<Input
+				<InputLegacy
 					name="date"
 					label="Date"
 					id="input-date"
@@ -79,7 +79,7 @@ export default function StatForm({ onSubmit }: StatFormProps) {
 				/>
 
 				{!isEvent ? (
-					<Input
+					<InputLegacy
 						id="input-value"
 						type="number"
 						step="any"
@@ -89,7 +89,7 @@ export default function StatForm({ onSubmit }: StatFormProps) {
 						label="Value"
 					/>
 				) : (
-					<Input
+					<InputLegacy
 						id="input-event-name"
 						label="Event / Milestone Name"
 						type="text"
