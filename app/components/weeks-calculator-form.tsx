@@ -1,8 +1,8 @@
 "use client";
 import { type SubmitEvent, useState } from "react";
-import { getDefaultFormattedDate, getTodayString } from "../utils";
+import { InputLegacy } from "@/components/ui/input-legacy";
 import { Form } from "../../components/ui/form";
-import { Input } from "../../components/ui/input";
+import { getDefaultFormattedDate, getTodayString } from "../utils";
 
 interface WeeksCalculatorFormProps {
 	formatResultDate?: (date: Date) => string;
@@ -66,7 +66,7 @@ export default function WeeksCalculatorForm({
 			error={error}
 		>
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-				<Input
+				<InputLegacy
 					label="Date"
 					id="input-date"
 					type="date"
@@ -81,7 +81,7 @@ export default function WeeksCalculatorForm({
 					required
 				/>
 
-				<Input
+				<InputLegacy
 					id="input-weeks"
 					label="Number of Weeks"
 					type="number"

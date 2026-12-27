@@ -1,4 +1,5 @@
 "use client";
+
 import {
 	AlertTriangle,
 	ArrowUpDown,
@@ -12,17 +13,21 @@ import {
 	X,
 } from "lucide-react";
 import { useState } from "react";
+import type { UpdateEventInput, UpdateStatisticInput } from "@/lib/validations";
 import type { StatEntry } from "../types";
+import { formatDateLabel, getMonthYearKey } from "./helpers";
 
 interface StatAccordionProps {
 	entries: StatEntry[];
-	onUpdateEntry: (id: string, updated: Omit<StatEntry, "id">) => void;
+	onUpdateEvent: (id: number, updated: UpdateEventInput) => void;
+	onUpdateStatistic: (id: number, updated: UpdateStatisticInput) => void;
 	onDeleteEntry: (type: "event" | "statistic", id: number) => void;
 }
 
 export default function StatAccordion({
 	entries,
-	onUpdateEntry,
+	onUpdateEvent,
+	onUpdateStatistic,
 	onDeleteEntry,
 }: StatAccordionProps) {
 	const getTodayString = () => {
@@ -34,15 +39,11 @@ export default function StatAccordion({
 	};
 	const todayStr = getTodayString();
 
-	// Sort direction: true = latest first, false = oldest first
 	const [isLatestFirst, setIsLatestFirst] = useState(true);
-
-	// Accordion open/close states (key is the group name like "July 2026")
 	const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
 		{},
 	);
 
-	// Inline editing state
 	const [editingId, setEditingId] = useState<string | null>(null);
 	const [editDate, setEditDate] = useState("");
 	const [editValue, setEditValue] = useState("");
@@ -51,34 +52,14 @@ export default function StatAccordion({
 	const [editEventName, setEditEventName] = useState("");
 	const [editError, setEditError] = useState("");
 
-	// Delete confirmation state
 	const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-	// Parse a date to Month Year key, e.g., "July 2026"
-	const getMonthYearKey = (dateStr: string) => {
-		const d = new Date(dateStr);
-		if (Number.isNaN(d.getTime())) return "Other / Raw Dates";
-		return d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-	};
-
-	// Format date for list display, e.g., "04.06.2026"
-	const formatDateLabel = (dateStr: string) => {
-		const d = new Date(dateStr);
-		if (Number.isNaN(d.getTime())) return dateStr;
-		const day = String(d.getDate()).padStart(2, "0");
-		const month = String(d.getMonth() + 1).padStart(2, "0");
-		const year = d.getFullYear();
-		return `${day}.${month}.${year}`;
-	};
-
-	// Group entries and sort
 	const sortedEntries = [...entries].sort((a, b) => {
 		return isLatestFirst
 			? b.date.localeCompare(a.date)
 			: a.date.localeCompare(b.date);
 	});
 
-	// Grouped structure
 	const groupedEntries: Record<string, StatEntry[]> = {};
 	sortedEntries.forEach((entry) => {
 		const key = getMonthYearKey(entry.date);
@@ -88,9 +69,7 @@ export default function StatAccordion({
 		groupedEntries[key].push(entry);
 	});
 
-	// Unique list of group names in sorted order
 	const groupKeys = Object.keys(groupedEntries).sort((a, b) => {
-		// To sort group headers properly, parse a representative date from each group
 		const dateA = new Date(groupedEntries[a][0].date);
 		const dateB = new Date(groupedEntries[b][0].date);
 		return isLatestFirst
@@ -98,7 +77,6 @@ export default function StatAccordion({
 			: dateA.getTime() - dateB.getTime();
 	});
 
-	// Initialize expanded state for the very first/latest group if not set yet
 	useState(() => {
 		if (groupKeys.length > 0) {
 			setExpandedGroups({ [groupKeys[0]]: true });
@@ -112,10 +90,16 @@ export default function StatAccordion({
 		}));
 	};
 
-	// Start Editing
 	const handleStartEdit = (entry: StatEntry) => {
 		setEditingId(entry.id);
-		setEditDate(entry.date);
+
+		const date = new Date(entry.date);
+		const year = date.getFullYear();
+		const month = String(date.getMonth() + 1).padStart(2, "0"); // Months are 0-indexed
+		const day = String(date.getDate()).padStart(2, "0");
+		const normalizedDate = `${year}-${month}-${day}`;
+
+		setEditDate(normalizedDate);
 		setEditValue(
 			entry.value !== undefined && entry.value !== null
 				? entry.value.toString()
@@ -128,38 +112,36 @@ export default function StatAccordion({
 		setConfirmDeleteId(null); // Cancel any delete prompts active
 	};
 
-	// Save Editing
-	const handleSaveEdit = (id: string) => {
+	const handleSaveEdit = (id: number) => {
 		if (!editDate) {
 			setEditError("Please select a valid date.");
 			return;
 		}
+		const date = new Date(editDate);
 
 		if (editIsEvent) {
-			if (!editEventName.trim()) {
+			const eventName = editEventName.trim();
+			if (!eventName) {
 				setEditError("Milestone/Event name is required.");
 				return;
 			}
-			onUpdateEntry(id, {
-				date: editDate,
-				value: null,
-				isCheckpoint: false,
-				isEvent: true,
-				eventName: editEventName.trim(),
+			onUpdateEvent(id, {
+				date,
+				name: eventName,
 			});
 		} else {
-			const valNum = Number(editValue);
+			const valNum = Number(editValue) ?? null;
 			if (editValue.trim() === "" || Number.isNaN(valNum)) {
 				setEditError("Statistic value must be a number.");
 				return;
 			}
-			onUpdateEntry(id, {
-				date: editDate,
+			onUpdateStatistic(id, {
+				date,
 				value: valNum,
-				isCheckpoint: editIsCheckpoint,
-				isEvent: false,
+				is_checkpoint: editIsCheckpoint,
 			});
 		}
+
 		setEditingId(null);
 	};
 
@@ -312,25 +294,6 @@ export default function StatAccordion({
 
 															{/* Edit Toggles */}
 															<div className="flex flex-wrap items-center gap-4 py-1">
-																<div className="flex items-center gap-2">
-																	<input
-																		type="checkbox"
-																		id={`edit-event-${entry.id}`}
-																		checked={editIsEvent}
-																		onChange={(e) => {
-																			setEditIsEvent(e.target.checked);
-																			setEditError("");
-																		}}
-																		className="w-4 h-4 text-emerald-500 bg-[#18181b] border-[#27272a] rounded focus:ring-emerald-500/20 focus:ring-1 focus:outline-none cursor-pointer"
-																	/>
-																	<label
-																		htmlFor={`edit-event-${entry.id}`}
-																		className="text-[10px] font-bold uppercase tracking-wider text-[#a1a1aa] cursor-pointer select-none"
-																	>
-																		Is Non-Statistic Checkpoint?
-																	</label>
-																</div>
-
 																{!editIsEvent && (
 																	<div className="flex items-center gap-2">
 																		<input
@@ -362,7 +325,7 @@ export default function StatAccordion({
 															<div className="flex items-center gap-2 mt-1">
 																<button
 																	type="button"
-																	onClick={() => handleSaveEdit(entry.id)}
+																	onClick={() => handleSaveEdit(+entry.id)}
 																	className="flex items-center gap-1 bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1.5 rounded transition-all"
 																	id={`save-edit-btn-${entry.id}`}
 																>
@@ -381,9 +344,7 @@ export default function StatAccordion({
 															</div>
 														</div>
 													) : (
-														/* 2. READ MODE & DELETE CONFIRMATION */
 														<>
-															{/* Display values */}
 															<div className="flex items-center gap-3.5 flex-1 flex-wrap">
 																<div className="flex items-center gap-2 text-[#fafafa] bg-[#18181b]/50 border border-[#27272a]/40 px-2.5 py-1 rounded">
 																	<Calendar className="w-3.5 h-3.5 text-[#71717a]" />
@@ -435,7 +396,6 @@ export default function StatAccordion({
 																</div>
 															</div>
 
-															{/* Action buttons */}
 															<div className="flex items-center gap-2 sm:self-center">
 																{isConfirmingDelete ? (
 																	<div

@@ -1,5 +1,4 @@
 import { createBulk, getAll } from "@/lib/actions";
-import { deleteEvent, deleteStatistic } from "@/lib/actions/delete";
 import { Header } from "../components/layout/header";
 import { MainContent } from "./components/main-content";
 
@@ -38,11 +37,7 @@ export default async function App() {
 		>
 			{/* {notification.type && <ToastNotification notification={notification} />} */}
 			<Header updateEntries={createBulk} entries={entries} />
-			<MainContent
-				entries={entries}
-				deleteEvent={deleteEvent}
-				deleteStatistic={deleteStatistic}
-			/>
+			<MainContent entries={entries} />
 		</div>
 	);
 }

@@ -1,7 +1,6 @@
 "use server";
 
 import bcrypt from "bcrypt";
-import { NextResponse } from "next/server";
 import { createSession } from "@/lib/auth";
 
 interface Credentials {
@@ -22,17 +21,17 @@ export async function login(credentials: Credentials) {
 		const { password } = credentials;
 		const expected = process.env.APP_PASSWORD;
 
-		if (typeof password !== "string" || !expected) {
-			return NextResponse.json({ error: "Invalid password" }, { status: 401 });
-		}
-		if (!verifySecret(password, expected)) {
-			return NextResponse.json({ error: "Invalid password" }, { status: 401 });
+		if (
+			typeof password !== "string" ||
+			!expected ||
+			!(await verifySecret(password, expected))
+		) {
+			return { success: false, error: "Invalid password" };
 		}
 
 		await createSession();
-
-		return NextResponse.json({ success: true });
+		return { success: true };
 	} catch {
-		return NextResponse.json({ error: "Login failed" }, { status: 400 });
+		return { success: false, error: "Login failed" };
 	}
 }

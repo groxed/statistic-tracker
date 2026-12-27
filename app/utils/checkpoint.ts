@@ -69,7 +69,7 @@ export function calculateCheckpoint(
 	const msPerDay = 1000 * 60 * 60 * 24;
 
 	const itemData: CheckpointData = {
-		text: "",
+		text: entry.eventName ?? "",
 		date: new Date(entry.date),
 		value: entry.value,
 		isMilestone: !!entry.isCheckpoint,
@@ -81,14 +81,16 @@ export function calculateCheckpoint(
 		const diffDays = Math.round((endMs - startMs) / msPerDay);
 
 		if (diffDays >= 0) {
-			itemData.text = previousEntry.isEvent
-				? formatTimePassed(
-						previousEntry.date,
-						entry.date,
-						"event",
-						previousEntry.eventName,
-					)
-				: formatTimePassed(previousEntry.date, entry.date, "checkpoint");
+			itemData.text += `, ${
+				previousEntry.isEvent
+					? formatTimePassed(
+							previousEntry.date,
+							entry.date,
+							"event",
+							previousEntry.eventName,
+						)
+					: formatTimePassed(previousEntry.date, entry.date, "checkpoint")
+			}`;
 		}
 	}
 
