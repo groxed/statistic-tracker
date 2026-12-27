@@ -1,80 +1,63 @@
 "use client";
+
 import { type SubmitEvent, useState } from "react";
-import type { StatEntry } from "../types";
-import { getTodayString } from "../utils";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Form } from "../../components/ui/form";
 import { Input } from "../../components/ui/input";
+import type { StatEntry } from "../types";
 
 interface StatFormProps {
-	onSubmit: (entry: Omit<StatEntry, "id">) => void;
+	onSubmit: (entry: Omit<StatEntry, "id">) => Promise<void>;
 }
 
 export default function StatForm({ onSubmit }: StatFormProps) {
-	const [date, setDate] = useState(getTodayString());
-	const [value, setValue] = useState("");
-	const [isCheckpoint, setIsCheckpoint] = useState(false);
-	const [isEvent, setIsEvent] = useState(false);
-	const [eventName, setEventName] = useState("");
 	const [error, setError] = useState("");
+	const [isEvent, setIsEvent] = useState(false);
 
 	const clearError = () => {
 		setError("");
-	};
-	const clearForm = () => {
-		setValue("");
-		setEventName("");
-		setIsCheckpoint(false);
-		setIsEvent(false);
 	};
 
 	const handleSubmit = (e: SubmitEvent) => {
 		e.preventDefault();
 		clearError();
 
+		const formData = new FormData(e.target);
+
+		const date = String(formData.get("date")) || null;
 		if (!date) {
 			setError("Please select a valid date.");
 			return;
 		}
 
+		const eventName = String(formData.get("eventName")).trim();
+		const value = Number(formData.get("statValue")) || null;
+		const isEvent = !!formData.get("isEvent");
+		const isCheckpoint = !!formData.get("isCheckpoint");
+
 		if (isEvent) {
-			if (!eventName.trim()) {
+			if (!eventName) {
 				setError("Please enter a milestone/event name.");
 				return;
 			}
-			onSubmit({
-				date,
-				value: null,
-				isCheckpoint: false,
-				isEvent: true,
-				eventName: eventName.trim(),
-			});
 		} else {
-			if (!value.trim()) {
+			if (!value) {
 				setError("Please enter a statistic value.");
 				return;
 			}
-
-			const numericValue = Number(value);
-			if (Number.isNaN(numericValue)) {
+			if (Number.isNaN(value)) {
 				setError("Statistic value must be a valid number.");
 				return;
 			}
-
-			onSubmit({
-				date,
-				value: numericValue,
-				isCheckpoint,
-				isEvent: false,
-			});
 		}
 
-		clearForm();
-	};
-
-	const onFieldChange = (fieldChangeCb: () => void) => {
-		fieldChangeCb();
-		clearError();
+		onSubmit({
+			date,
+			value,
+			isCheckpoint,
+			isEvent,
+			eventName,
+		});
 	};
 
 	return (
@@ -87,13 +70,10 @@ export default function StatForm({ onSubmit }: StatFormProps) {
 		>
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<Input
+					name="date"
 					label="Date"
 					id="input-date"
 					type="date"
-					value={date}
-					onChange={(e) => {
-						onFieldChange(() => setDate(e.target.value));
-					}}
 					className="w-full bg-[#18181b] text-[#fafafa] text-sm font-mono px-3 py-2 rounded border border-[#27272a] focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/20 transition-all cursor-pointer"
 					required
 				/>
@@ -103,10 +83,7 @@ export default function StatForm({ onSubmit }: StatFormProps) {
 						id="input-value"
 						type="number"
 						step="any"
-						value={value}
-						onChange={(e) => {
-							onFieldChange(() => setValue(e.target.value));
-						}}
+						name="statValue"
 						placeholder="e.g. 450"
 						required
 						label="Value"
@@ -116,10 +93,7 @@ export default function StatForm({ onSubmit }: StatFormProps) {
 						id="input-event-name"
 						label="Event / Milestone Name"
 						type="text"
-						value={eventName}
-						onChange={(e) => {
-							onFieldChange(() => setEventName(e.target.value));
-						}}
+						name="eventName"
 						placeholder="e.g. Started new training schedule"
 						required
 					/>
@@ -131,19 +105,17 @@ export default function StatForm({ onSubmit }: StatFormProps) {
 				id="form-toggles-container"
 			>
 				<Checkbox
+					name="isEvent"
 					id="input-is-event"
 					checked={isEvent}
-					onChange={(e) => {
-						onFieldChange(() => setIsEvent(e.target.checked));
-					}}
+					onChange={(e) => setIsEvent(e.target.checked)}
 					label="Mark as event"
 				/>
 
 				{!isEvent && (
 					<Checkbox
+						name="isCheckpoint"
 						id="input-is-checkpoint"
-						checked={isCheckpoint}
-						onChange={(e) => setIsCheckpoint(e.target.checked)}
 						label="Mark as a checkpoint"
 					/>
 				)}
