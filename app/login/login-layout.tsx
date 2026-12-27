@@ -1,51 +1,61 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type SubmitEvent, useState } from "react";
+import { useActionState, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { login } from "@/lib/actions/login";
 
-export function LoginLayout() {
-	const [password, setPassword] = useState("");
-	const [error, setError] = useState("");
-	const router = useRouter();
+const initialState = {
+	error: null,
+	success: false,
+};
 
-	async function handleLogin(e: SubmitEvent<HTMLFormElement>) {
-		e.preventDefault();
-		setError("");
+export function LoginLayout() {
+	const router = useRouter();
+	const [password, setPassword] = useState("");
+
+	async function handleLogin() {
 		const response = await login({ password });
 
-		if (!response.ok) {
-			setError("Incorrect password");
-			return;
+		if (!response.success) {
+			return response;
 		}
 
 		router.replace("/");
 		router.refresh();
+		return {
+			error: null,
+			success: true,
+		};
 	}
+
+	const [state, submitAction, isPending] = useActionState(
+		handleLogin,
+		initialState,
+	);
 
 	return (
 		<main className="mx-auto max-w-sm p-8">
-			<form onSubmit={handleLogin} className="space-y-4">
+			<form action={submitAction} className="space-y-4">
 				<h1 className="text-2xl font-bold">Login</h1>
 
-				<input
-					type="password"
-					value={password}
-					onChange={(e) => setPassword(e.target.value)}
-					placeholder="Enter password"
-					autoComplete="current-password"
-					required
-					className="w-full rounded border p-3"
-				/>
-
-				{error && <p className="text-red-500">{error}</p>}
-
-				<button
-					type="submit"
-					className="w-full rounded bg-black p-3 text-white"
-				>
-					Login
-				</button>
+				<div className="flex flex-col items-center gap-4">
+					<input
+						type="password"
+						value={password}
+						onChange={(e) => setPassword(e.target.value)}
+						placeholder="Enter password"
+						autoComplete="current-password"
+						required
+						className="w-full rounded border p-3"
+					/>
+					{state.error && <p className="text-red-500">{state.error}</p>}
+					<Button disabled={isPending} type="submit" size="lg">
+						{isPending && <Spinner data-icon="inline-start" />}
+						Login
+					</Button>
+				</div>
 			</form>
 		</main>
 	);
