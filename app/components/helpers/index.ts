@@ -55,3 +55,17 @@ export const getValuesStats = (values: number[]): ValueStats => {
 
 	return { min, max, avg, latest };
 };
+
+export const getMonthYearKey = (dateStr: string) => {
+	const d = new Date(dateStr);
+	if (Number.isNaN(d.getTime())) return "Other / Raw Dates";
+	return d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+};
+export const formatDateLabel = (dateStr: string) => {
+	const d = new Date(dateStr);
+	if (Number.isNaN(d.getTime())) return dateStr;
+	const day = String(d.getDate()).padStart(2, "0");
+	const month = String(d.getMonth() + 1).padStart(2, "0");
+	const year = d.getFullYear();
+	return `${day}.${month}.${year}`;
+};

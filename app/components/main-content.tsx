@@ -1,6 +1,10 @@
-import { createEvent, createStatistic } from "@/lib/actions";
+import {
+	createEvent,
+	createStatistic,
+	updateEvent,
+	updateStatistic,
+} from "@/lib/actions";
 import { deleteEvent, deleteStatistic } from "@/lib/actions/delete";
-import type { CreateEventInput, CreateStatisticInput } from "@/lib/validations";
 import type { StatEntry } from "../types";
 import StatAccordion from "./stat-accordion";
 import StatChart from "./stat-chart";
@@ -11,26 +15,19 @@ type MainContentProps = {
 	entries: StatEntry[];
 };
 
-const mapEntryToEvent = (entry: Omit<StatEntry, "id">): CreateEventInput => {
-	console.log({ date: new Date(entry.date), name: entry.eventName });
-	return { date: new Date(entry.date), name: entry.eventName ?? "" };
-};
-const mapEntryToStatistic = (
-	entry: Omit<StatEntry, "id">,
-): CreateStatisticInput => {
-	return {
-		date: new Date(entry.date),
-		value: entry.value ?? 0,
-		is_checkpoint: !!entry.isCheckpoint,
-	};
-};
-
 export function MainContent({ entries }: MainContentProps) {
 	async function submitForm(entry: Omit<StatEntry, "id">) {
 		"use server";
 		entry.isEvent
-			? createEvent(mapEntryToEvent(entry))
-			: createStatistic(mapEntryToStatistic(entry));
+			? createEvent({
+					date: new Date(entry.date),
+					name: entry.eventName ?? "",
+				})
+			: createStatistic({
+					date: new Date(entry.date),
+					value: entry.value ?? 0,
+					is_checkpoint: !!entry.isCheckpoint,
+				});
 	}
 	async function deleteEntry(type: "event" | "statistic", id: number) {
 		"use server";
@@ -57,9 +54,8 @@ export function MainContent({ entries }: MainContentProps) {
 			<section id="accordion-section" className="flex flex-col gap-2">
 				<StatAccordion
 					entries={entries}
-					onUpdateEntry={async () => {
-						"use server";
-					}}
+					onUpdateEvent={updateEvent}
+					onUpdateStatistic={updateStatistic}
 					onDeleteEntry={deleteEntry}
 				/>
 			</section>

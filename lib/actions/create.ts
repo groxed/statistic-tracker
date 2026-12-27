@@ -11,6 +11,7 @@ import {
 	createStatisticSchema,
 } from "@/lib/validations";
 import { type CreateStockInput, createStockSchema } from "../validations/stock";
+import { calculateRunsOutOn } from "./helpers";
 
 export async function createBulk(data: StatEntry[]) {
 	try {
@@ -89,16 +90,15 @@ export async function createStockItem(data: CreateStockInput) {
 	try {
 		const validatedData = createStockSchema.parse(data);
 
-		const daysToUse = Math.ceil(
-			validatedData.amount / validatedData.dailyAmount,
-		);
-
-		const runsOutOn = new Date();
-		runsOutOn.setDate(runsOutOn.getDate() + daysToUse);
-
 		revalidatePath("/stock");
 		return await prisma.stock.create({
-			data: { ...validatedData, runsOutOn },
+			data: {
+				...validatedData,
+				runsOutOn: calculateRunsOutOn(
+					validatedData.amount,
+					validatedData.dailyAmount,
+				),
+			},
 		});
 	} catch (error) {
 		onRequestError("stock", error);
